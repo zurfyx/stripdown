@@ -106,5 +106,5 @@ temp/
 *.sqlite3
 
 
-# Vercel
-.vercel
+# Wrangler
+.wrangler/

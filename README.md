@@ -24,7 +24,7 @@ pnpm build        # static site → dist/
 
 ## Deploy
 
-Hosted on Vercel. Pushes to `main` deploy to production; pull requests get preview deployments. Build settings live in `vercel.json`. CI on every push and PR runs lint, typecheck, test, and build via `.github/workflows/ci.yml`.
+Hosted on Cloudflare Workers: Workers Builds deploys `main` to production and every other branch to a preview address. The hosting lives in `wrangler.jsonc` and `worker.js`, and analytics is Cloudflare Web Analytics, its beacon in `client/index.html`. CI on every push and PR runs lint, typecheck, test, build, and a dry run of the deploy (`wrangler deploy --dry-run`, which reads `wrangler.jsonc` as Workers Builds will) via `.github/workflows/ci.yml`.
 
 ## License
 
