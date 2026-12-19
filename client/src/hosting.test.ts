@@ -55,7 +55,7 @@ describe("hosting", () => {
     expect(config.assets.not_found_handling).toBe("single-page-application");
   });
 
-  test("the script sends plain HTTP to HTTPS, and marks pages no-transform", async () => {
+  test("the script sends plain HTTP to HTTPS, and serves pages as the build has them", async () => {
     const served: string[] = [];
     const answers: Record<string, () => Response> = {
       "/some/page": () =>
@@ -109,10 +109,9 @@ describe("hosting", () => {
     );
     expect(await page.text()).toBe("page");
     expect(served).toEqual([`https://${host}/some/page?x=1`]);
-    // The zone injects its own analytics beacon into a page unless it is marked no-transform.
-    expect(page.headers.get("cache-control")).toBe(
-      "public, max-age=0, no-transform"
-    );
+    // As the build has it: nothing marks a page no-transform, which would stop Cloudflare
+    // compressing it.
+    expect(page.headers.get("cache-control")).toBe("public, max-age=0");
 
     const script = await worker.fetch(
       new Request(`https://${host}/assets/app.js`),
@@ -121,7 +120,7 @@ describe("hosting", () => {
     expect(script.headers.get("cache-control")).toBe("public, max-age=0");
 
     const bare = await worker.fetch(new Request(`https://${host}/bare`), env);
-    expect(bare.headers.get("cache-control")).toBe("no-transform");
+    expect(bare.headers.get("cache-control")).toBeNull();
 
     // A missing built file is a 404, not the app, and is not given /assets/*'s year-long cache.
     const gone = await worker.fetch(
@@ -138,6 +137,8 @@ describe("hosting", () => {
 
   test("every answer carries the security headers, and built assets are cached for good", () => {
     const headers = read("client/public/_headers");
+    // A page marked no-transform would not be compressed (README.md, "Deploy").
+    expect(headers).not.toMatch(/no-transform/i);
     expect(headers).toMatch(
       /^\/\*\n {2}Strict-Transport-Security: max-age=63072000\n {2}X-Content-Type-Options: nosniff$/m
     );
