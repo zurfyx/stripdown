@@ -41,8 +41,8 @@
     // The script sees every request first, so a page asked for over plain HTTP is redirected, and
     // a built file that does not exist is a 404 rather than the app.
     "run_worker_first": true,
-    // The app routes in the browser (wouter): an address with no file gets index.html, with a 200,
-    // and the app shows its own not-found page; but for one under /assets/ (worker.js).
+    // The app routes in the browser (wouter): an address with no file gets index.html, and the app
+    // shows its own not-found page. worker.js makes that answer a 404.
     "not_found_handling": "single-page-application",
   },
 }
