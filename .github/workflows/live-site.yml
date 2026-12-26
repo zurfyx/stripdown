@@ -29,12 +29,15 @@ jobs:
       - name: Wait for the deploy
         if: github.event_name == 'push'
         run: sleep 240
-      - name: One analytics beacon, and HTML compressed
+      - name: One analytics beacon, HTML compressed, and a 404 for a missing page
         run: |
           set -euo pipefail
           ua='Mozilla/5.0 (compatible; stripdown-live-site-check)'
           failed=0
-          for url in https://stripdown.rovira.sh/ https://stripdown.rovira.sh/some/deep/link; do
+          # The page, and an address that is not one: the app too, but as a 404.
+          for check in "200 https://stripdown.rovira.sh/" "404 https://stripdown.rovira.sh/some/deep/link"; do
+            want=${check%% *}
+            url=${check#* }
             # One answer, asked for as a browser asks; the status and encoding are the final
             # attempt's, whatever --retry did before it.
             if ! answer=$(curl -sS --retry 3 --retry-all-errors -A "$ua" -H 'Accept: text/html' \
@@ -49,8 +52,8 @@ jobs:
             # a page's words about it: the same rule as the build's check.
             beacons=$(tr '\n' ' ' < page.html | { grep -oE "<script[^>]*src=[\"'][^\"']*static\.cloudflareinsights\.com/beacon\.min\.js" || true; } | wc -l | tr -d ' ')
             echo "$url: $status, content-encoding '${encoding:-none}', $beacons analytics beacon(s)"
-            if [ "$status" != 200 ]; then
-              echo "::error::$url answered $status, not 200"
+            if [ "$status" != "$want" ]; then
+              echo "::error::$url answered $status, not $want"
               failed=1
               continue
             fi

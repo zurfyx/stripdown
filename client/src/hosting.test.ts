@@ -135,6 +135,49 @@ describe("hosting", () => {
     expect(gone.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
+  test("an address that is not a page is a 404, with the app's own not-found page in it", async () => {
+    // What Workers assets answer: robots.txt is a file, and all else falls back to the app.
+    const env = {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          const file = new URL(request.url).pathname === "/robots.txt";
+          return new Response(file ? "User-agent: *" : "app", {
+            headers: {
+              "content-type": file ? "text/plain" : "text/html",
+              "x-content-type-options": "nosniff",
+            },
+          });
+        },
+      },
+    };
+    const get = (path: string): Promise<Response> =>
+      worker.fetch(new Request(`https://${host}${path}`), env);
+
+    expect((await get("/")).status).toBe(200);
+    expect((await get("/?utm_source=x")).status).toBe(200);
+    expect((await get("/robots.txt")).status).toBe(200);
+
+    for (const path of ["/some/page", "/sitemap.xml", "/404"]) {
+      const missing = await get(path);
+      expect(missing.status, path).toBe(404);
+      expect(await missing.text()).toBe("app");
+      expect(missing.headers.get("content-type")).toBe("text/html");
+      expect(missing.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+
+    // The app's one page is "/": a new one has to be let through in worker.js too.
+    const paths = [
+      ...read("client/src/App.tsx").matchAll(/<Route path="([^"]*)"/g),
+    ].map(([, path]) => path);
+    expect(paths).toEqual(["/", "/404"]);
+  });
+
+  test("robots.txt is a real file that lets every crawler in", () => {
+    const robots = join(ROOT, "client", "public", "robots.txt");
+    expect(existsSync(robots)).toBe(true);
+    expect(readFileSync(robots, "utf8")).toBe("User-agent: *\nAllow: /\n");
+  });
+
   test("every answer carries the security headers, and built assets are cached for good", () => {
     const headers = read("client/public/_headers");
     // A page marked no-transform would not be compressed (README.md, "Deploy").
